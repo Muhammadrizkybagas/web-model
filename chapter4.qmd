@@ -1,0 +1,111 @@
+---
+title: "MiniBatch KMeans"
+date: today
+---
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# PACKAGES
+
+library(DT)
+library(dplyr)
+library(plotly)
+library(readr)
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(factoextra)
+library(ggplot2)
+library(cluster)
+library(gplots)
+```
+
+# Definisi
+
+
+# Rumus
+
+
+# Cara Kerja
+
+
+# Sumber Data
+
+
+# Eksplorasi
+
+
+# Pra-proses
+
+
+# Teknik Reduksi
+
+
+# Pemilihan Parameter
+
+
+# Visualisasi
+
+
+# Evaluasi & Perbandingan
+
+
+# Kesimpulan
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

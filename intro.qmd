@@ -1,0 +1,114 @@
+---
+title: "Clustering Model"
+author:
+
+    - name: Muhammad Rizky Bagas 
+        
+date: today
+format: html
+---
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# PACKAGES
+
+library(DiagrammeR)
+library(DT)
+```
+
+# Clustering
+
+Clustering adalah teknik unsupervised learning yang mengelompokkan data berdasarkan kemiripan tanpa label yang telah ditentukan sebelumnya. Ini berguna untuk menemukan pola tersembunyi, seperti segmentasi pelanggan atau deteksi anomali.
+
+:::{.callout-note title="Fokus Studi"}
+
+Materi ini memberikan gambaran umum yang komprehensif tentang Model Clustering. Namun, dalam penugasan ini, kita akan berfokus secara eksklusif pada kategori Partitional Methods yang terdiri dari: **K-Means**, **K-Medoids**, **Fuzzy C-Means**, dan **Mini-Batch K-Means**.
+
+:::
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+grViz("
+digraph clustering {
+  graph [layout = dot, rankdir = LR]
+  
+  node [shape = diamond, style = filled, fillcolor = lightblue, fontname = Helvetica]
+  Partitional [label = 'Partitional Methods']
+  
+  node [shape = box, style = filled, fillcolor = lightcyan, fontname = Helvetica]
+  KMeans [label = 'K-Means']
+  KMedoids [label = 'K-Medoids (PAM / CLARA)']
+  Fuzzy [label = 'Fuzzy C-Means']
+  MiniBatch [label = 'Mini-Batch K-Means']
+  
+  Partitional -> KMeans
+  Partitional -> KMedoids
+  Partitional -> Fuzzy
+  Partitional -> MiniBatch
+  
+  {rank = same; KMeans; KMedoids; Fuzzy; MiniBatch}
+}
+")
+```
+
+Partitional-based clustering adalah metode yang membagi dataset menjadi sejumlah cluster yang tidak tumpang tindih (*non-overlapping*) dan telah ditentukan sebelumnya (misalnya $k$ cluster). Setiap data point ditugaskan ke satu cluster saja berdasarkan ukuran kemiripan, seperti jarak Euclidean. Tujuannya adalah membentuk cluster yang kompak di dalam (*cohesive*) dan terpisah dengan baik antar cluster (*well-separated*). Metode ini efisien untuk dataset besar dan bentuk cluster yang cenderung bulat (*spherical*), tetapi sensitif terhadap inisialisasi dan outlier.
+
+:::{.callout-tip title="Algoritma Partisional"}
+
+- **K-Means:** Menggunakan centroid (rata-rata) sebagai pusat cluster dan meminimalkan jarak kuadrat.
+
+- **K-Medoids:** Mirip K-Means tetapi menggunakan data point asli sebagai pusat (medoid), sehingga lebih tahan terhadap outlier.
+
+- **Fuzzy C-Means:** Versi *soft* di mana data point dapat menjadi anggota beberapa cluster dengan probabilitas (*fuzzy membership*).
+
+- **MiniBatch K-Means:** Versi efisien dari K-Means untuk dataset besar yang menggunakan subset data (*mini-batch*) untuk mempercepat pembaruan centroid.
+:::
+
+
+## Dataset
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+data <- read.csv("data/dataset.csv")
+
+datatable(
+  data,
+  caption = "Tabel 1.1 Pengeluaran tahunan pelanggan distributor grosir di Portugal (dalam unit moneter)",
+  rownames = FALSE,
+  options = list(
+    pageLength = 10,
+    scrollX = TRUE
+  )
+)
+```
+
+
+Dataset yang digunakan dalam penelitian ini adalah Wholesale Customers Dataset yang berisi data pengeluaran tahunan 440 pelanggan distributor grosir di Portugal terhadap enam kategori produk, yaitu `Fresh`, `Milk`, `Grocery`, `Frozen`, `Detergents_Paper`, dan `Delicassen`. Dataset ini juga mencakup informasi Channel (Horeca atau Retail) serta Region geografis pelanggan [@dataset].
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

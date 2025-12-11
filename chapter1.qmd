@@ -1,0 +1,589 @@
+---
+title: "K-Means"
+date: today
+---
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# PACKAGES
+
+library(DT)
+library(dplyr)
+library(plotly)
+library(readr)
+library(dplyr)
+library(tidyr)
+library(tidyverse)
+library(factoextra)
+library(ggplot2)
+library(cluster)
+library(gplots)
+library(clusterSim)
+library(fpc)
+library(fpc)
+library(microbenchmark)
+```
+
+
+
+# Definisi
+
+K-Means → algoritma partitional clustering yang membagi data menjadi k cluster dengan meminimalkan jarak total antara data point dan pusat cluster (centroid). Setiap cluster diwakili oleh rata-rata (mean) dari data point di dalamnya. Ini cocok untuk data numerik dan cluster berbentuk bulat.
+
+# Rumus
+
+Tujuan utama K-Means adalah meminimalkan total jarak kuadrat antara setiap data dengan pusat cluster-nya (centroid). Nilai ini disebut juga *Within-Cluster Sum of Squares* (WSS) atau *inertia*.
+
+Rumus utamanya adalah:
+
+$$
+J = \sum_{i=1}^{k} \sum_{x \in C_i} \| x - \mu_i \|^2
+$$
+
+Penjelasan singkat:
+
+- $J$: Nilai yang ingin diminimalkan (semakin kecil, semakin baik kualitas clustering).
+- $k$: Jumlah cluster yang ditentukan.
+- $C_i$: Cluster ke-$i$.
+- $x$: Titik data yang berada dalam cluster $C_i$.
+- $\mu_i$: Centroid (rata-rata) dari cluster ke-$i$.
+- $\| x - \mu_i \|^2$: Jarak kuadrat Euclidean antara titik $x$ dan centroid-nya.
+
+Intinya, K-Means mencari posisi centroid terbaik agar semua titik data berada sedekat mungkin dengan centroid cluster masing-masing.
+
+
+# Cara Kerja
+
+K-Means bekerja secara iteratif sampai hasilnya stabil. Berikut langkah-langkahnya secara sederhana:
+
+1. **Tentukan jumlah cluster ($k$)**  
+   Pilih jumlah cluster yang diinginkan, misalnya $k = 3$.
+
+2. **Inisialisasi centroid**  
+   Pilih secara acak $k$ titik sebagai centroid awal (dapat dari data atau posisi acak).  
+   *Tips:* gunakan metode *k-means++* agar inisialisasi lebih baik.
+
+3. **Assignment (penugasan)**  
+   Hitung jarak setiap titik data ke semua centroid.  
+   Masukkan setiap titik ke cluster dengan centroid terdekat (biasanya menggunakan jarak Euclidean).
+
+4. **Update centroid**  
+   Hitung ulang centroid baru untuk setiap cluster, yaitu rata-rata dari semua titik data di cluster tersebut.
+
+5. **Ulangi langkah 3 dan 4**  
+   Proses ini dilakukan terus hingga:
+   - centroid tidak berubah lagi (konvergensi), atau  
+   - mencapai batas iterasi maksimal.
+
+
+# Kelebihan & Kekurangan
+
+## Kelebihan
+
+- Sederhana dan mudah dipahami; cocok untuk pemula karena logikanya intuitif.
+- Cepat dan efisien; dapat digunakan untuk dataset besar karena waktu komputasinya rendah.
+- Skalabel dan mudah dijalankan di komputer biasa.
+- Hasil mudah diinterpretasikan; centroid dapat dilihat sebagai "profil rata-rata" setiap cluster.
+- Bekerja sangat baik jika cluster berbentuk bulat (*spherical*), ukurannya mirip, dan tidak memiliki outlier ekstrem.
+
+## Kekurangan
+
+- Harus menentukan jumlah cluster ($k$) di awal; jika salah pilih, hasil clustering bisa kurang baik.
+- Sensitif terhadap inisialisasi; centroid awal yang buruk dapat menghasilkan solusi yang tidak optimal.
+- Sensitif terhadap outlier; outlier dapat menarik centroid sehingga mengganggu pembentukan cluster.
+- Mengasumsikan cluster berbentuk bulat dan berukuran serupa; gagal jika bentuk cluster memanjang, tidak rata, atau tumpang tindih.
+- Tidak cocok untuk data kategorik; hanya bekerja baik untuk data numerik (data kategorik harus di-*encode* terlebih dahulu).
+
+Singkatnya, K-Means adalah pilihan yang baik ketika data bersih dan cluster diharapkan berbentuk bulat. Jika tidak, metode lain seperti K-Medoids dapat menjadi alternatif.
+
+
+# Data
+
+Sumber Dataset [@dataset].
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+data <- read.csv("data/dataset.csv")
+
+datatable(
+  data,
+  caption = "Tabel 1.1 Pengeluaran tahunan pelanggan distributor grosir di Portugal (dalam unit moneter)",
+  rownames = FALSE,
+  options = list(
+    pageLength = 10,
+    scrollX = TRUE
+  )
+)
+```
+
+
+# Eksplorasi
+
+
+## Struktur Data & Tipe Variabel
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+data <- read_csv("data/dataset.csv")
+str(data)
+
+```
+
+:::{.callout-note title="Interpretasi"}
+
+- Dataset memiliki 440 observasi (baris) dan 8 kolom.
+
+- Kolom Channel dan Region bertipe numerik tapi sebenarnya kategorik (Channel: 1=Horeca, 2=Retail; Region: 1=Lisbon, 2=Oporto, 3=Other).
+
+- Enam kolom lainnya (Fresh, Milk, Grocery, Frozen, Detergents_Paper, Delicassen) adalah numerik murni yang menyatakan pengeluaran tahunan pelanggan dalam unit moneter.
+
+:::
+
+Data sudah dalam format yang rapi . Karena tujuan clustering adalah mengelompokkan pelanggan berdasarkan pola pengeluaran produk, maka kolom Channel dan Region nantinya akan dihilangkan agar tidak mengganggu analisis numerik. Fokus utama adalah 6 variabel pengeluaran.
+
+
+## Cek Missing Value
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+cat("Total missing value:", sum(is.na(data)), "\n\n")
+colSums(is.na(data))
+
+```
+
+:::{.callout-note titlr="Interpretasi"}
+
+Dataset sangat bersih dan lengkap. Tidak diperlukan imputasi apa pun. Ini memudahkan proses selanjutnya karena tidak ada data yang hilang yang bisa mengganggu perhitungan jarak dalam clustering.
+
+:::
+
+## Summary Statistik
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+summary(data)
+
+```
+
+:::{.callout-note title="Interpretasi"}
+
+- Pelanggan cenderung menghabiskan paling banyak untuk produk segar (Fresh), sedangkan Delicassen paling sedikit.
+
+- Perbedaan skala antar kategori sangat besar (Fresh rata-rata 12.000 vs Delicassen 1.525).
+
+- Ada distribusi miring ke kanan (right-skewed): sebagian besar pelanggan belanja kecil-sedang, tapi ada sedikit pelanggan yang belanja sangat besar (outlier).
+
+- Konsekuensi untuk clustering: Scaling wajib dilakukan agar variabel dengan nilai besar (seperti Fresh) tidak mendominasi perhitungan jarak di K-Means.
+
+:::
+
+
+## Boxplot Distribusi Pengeluaran
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+data_long <- data %>%
+  pivot_longer(
+    cols = c(Fresh, Milk, Grocery, Frozen, Detergents_Paper, Delicassen),
+    names_to = "Category",
+    values_to = "Spending"
+  )
+
+# Buat boxplot interaktif dengan plotly
+fig <- plot_ly(data_long, 
+               y = ~Spending, 
+               x = ~Category, 
+               type = "box",
+               boxpoints = "outliers",      # Tampilkan outlier
+               marker = list(color = "red"),
+               line = list(color = "blue")) %>%
+  layout(title = "Distribusi Pengeluaran per Kategori Produk",
+         xaxis = list(title = "Kategori Produk"),
+         yaxis = list(title = "Pengeluaran Tahunan"))
+
+fig
+
+```
+
+Dari gambar boxplot tersebut, poin-poin sederhananya adalah:
+
+- Mayoritas pelanggan melakukan pembelian kecil. Box berada di bagian bawah grafik, artinya 50% pelanggan menghabiskan uang sedikit di semua kategori.
+
+- Ada sedikit pelanggan yang belanja sangat besar. Banyak titik outlier di atas menunjukkan ada pelanggan yang menghabiskan puluhan ribu sampai ratusan ribu.
+
+- Fresh memiliki pengeluaran paling tinggi, terlihat dari outlier yang mencapai lebih dari 100.000.
+
+- Milk dan Grocery juga memiliki banyak outlier besar.
+
+- Delicassen dan Detergents_Paper adalah kategori dengan pengeluaran paling rendah.
+
+Sebagian besar pelanggan adalah pembeli kecil, tetapi ada beberapa pembeli besar yang membuat nilai pengeluaran naik drastis, terutama pada kategori Fresh, Milk, dan Grocery. Data terlihat miring ke kanan dan memiliki banyak outlier.
+
+
+
+# Pra-proses
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+data <- read_csv("data/dataset.csv")
+```
+
+## Data Cleaning
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+data_clean <- data %>%
+  distinct()
+
+cat("Jumlah observasi setelah cleaning:", nrow(data_clean), "\n")
+
+cat("Jumlah baris duplikat:", sum(duplicated(data)), "\n")
+
+datatable(data_clean, 
+          caption = "Tabel 1.2 Data Cleaning",
+          options = list(pageLength = 10, scrollX = TRUE),
+          rownames = FALSE)
+
+
+```
+
+## Imputasi
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+cat("Total missing value:", sum(is.na(data_clean)), "\n\n")
+print(colSums(is.na(data_clean)))
+
+cat("\nImputasi: Tidak dilakukan.\n")
+
+datatable(data_clean, 
+          caption = "Data Setelah Imputasi (Tidak Ada Perubahan)",
+          options = list(pageLength = 10, scrollX = TRUE),
+          rownames = FALSE)
+
+```
+
+## Encoding
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+data_no_cat <- data_clean %>%
+  dplyr::select(-Channel, -Region)
+
+datatable(data_no_cat,
+          caption = "Data Setelah Encoding (Hanya Fitur Numerik Pengeluaran)",
+          options = list(pageLength = 10, scrollX = TRUE),
+          rownames = FALSE)
+```
+
+:::{.callout-warning title=""}
+
+Kolom Channel dan Region dihilangkan karena kategorik dan tidak digunakan untuk clustering pengeluaran.
+
+:::
+
+## Scalling
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# Standard scaling
+data_scaled <- scale(data_no_cat)
+
+# Ubah ke data frame
+data_scaled_df <- as.data.frame(data_scaled)
+
+cat("Sebelum Scaling (5 baris pertama):\n")
+head(data_no_cat, 5)
+
+cat("\nSesudah Scaling (5 baris pertama):\n")
+head(data_scaled_df, 5)
+
+datatable(data_scaled_df %>% round(4),  # Dibulatkan 4 desimal biar rapi
+          caption = "Data Setelah Standard Scaling (Mean ≈ 0, Std ≈ 1)",
+          options = list(pageLength = 10, scrollX = TRUE),
+          rownames = FALSE)
+
+
+```
+
+:::{.callout-note title=""}
+
+Standard scaling (z-score) mengubah setiap variabel sehingga memiliki rata-rata 0 dan standar deviasi 1.
+
+- **Sebelum scaling**: Nilai asli bervariasi besar antar kolom (Fresh ribuan hingga puluhan ribu, Delicassen ratusan).
+
+- **Sesudah scaling**: Semua kolom berada pada skala yang sama (nilai berkisar sekitar -2 hingga + beberapa, tergantung outlier).
+
+:::
+
+# Teknik Reduksi
+
+Dataset kita memiliki 6 fitur numerik (Fresh, Milk, Grocery, Frozen, Detergents_Paper, Delicassen) setelah pra-proses.
+
+**Metode yang dipilih: PCA (Principal Component Analysis)**
+
+- Linier, cepat, dan deterministik (hasil selalu sama setiap run).
+
+- Cocok untuk data yang sudah di-scale.
+
+- Memberikan explained variance sehingga kita tahu berapa persen informasi yang dipertahankan di PC1 dan PC2.
+
+- Lebih stabil dan mudah diinterpretasikan dibanding t-SNE atau UMAP yang bersifat non-linier dan stochastic (hasil bisa berbeda setiap run).
+
+- t-SNE dan UMAP lebih baik untuk pola non-linier, tetapi untuk tahap awal analisis (dan untuk K-Means yang mengasumsikan cluster berbentuk spherical), PCA sudah cukup dan direkomendasikan.
+
+:::{.callout-note title="Hasil PCA"}
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+pca_result <- prcomp(data_scaled_df, center = TRUE, scale. = FALSE)
+
+# Proporsi varian
+variance_explained <- summary(pca_result)$importance
+
+print(variance_explained)
+
+# Kumulatif varian
+cat("\nProporsi varian kumulatif PC1 + PC2:\n")
+variance_explained[3, 2]
+
+data_pca <- as.data.frame(pca_result$x[, 1:2])
+cat("\nContoh data setelah reduksi ke 2D (5 baris pertama):\n")
+head(data_pca, 5)
+
+```
+:::
+
+PCA berhasil mereduksi data dari 6 dimensi menjadi 2 dimensi utama (PC1 dan PC2).
+
+- PC1 menjelaskan 44.08% varian.
+- PC2 menambah 28.38% varian.
+- Total PC1 + PC2: 72.46% informasi asli tetap dipertahankan.
+
+Artinya, dengan hanya 2 komponen, kita masih mewakili lebih dari 72% pola pengeluaran asli. Ini sudah cukup akurat untuk visualisasi dan interpretasi hasil clustering tanpa kehilangan informasi yang signifikan.
+
+
+# Algoritma
+
+## Pemilihan Parameter
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+set.seed(123)
+
+#Elbow Method
+fviz_nbclust(data_scaled_df, kmeans, method = "wss", k.max = 10) +
+  labs(title = "Elbow Method untuk Pemilihan k")
+```
+
+:::{.callout-note title="Interpretasi}
+
+**Elbow Method** Plot menunjukkan penurunan Total Within Sum of Squares (WSS) yang cukup tajam hingga k=3, kemudian melambat secara bertahap. Titik "siku" terlihat di sekitar k=3 atau k=4, artinya penambahan cluster setelah itu memberikan manfaat yang semakin kecil.
+
+:::
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# Silhouette Method
+fviz_nbclust(data_scaled_df, kmeans, method = "silhouette", k.max = 10) +
+  labs(title = "Silhouette Method untuk Pemilihan k")
+
+sil <- sapply(2:10, function(k) {
+  km <- kmeans(data_scaled_df, centers = k, nstart = 25)
+  mean(silhouette(km$cluster, dist(data_scaled_df))[, 3])
+})
+cat("Nilai k dengan silhouette tertinggi:", which.max(sil) + 1, "\n")
+cat("Nilai silhouette maksimal:", max(sil), "\n")
+
+```
+
+:::{.callout-note title="Interpretasi}
+
+**Silhouette Method** Nilai silhouette tertinggi terjadi pada k=2 (0.591), cukup tinggi dan menandakan pemisahan cluster yang baik. Nilai turun tajam setelah k=2, lalu relatif stabil di kisaran 0.3–0.4.
+
+:::
+
+## Fitting
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+set.seed(123)
+
+# Fitting K-Means dengan k = 3
+kmeans_model <- kmeans(data_scaled_df, centers = 3, nstart = 25)
+
+cat("Ukuran cluster:\n")
+table(kmeans_model$cluster)
+
+cat("\nCentroid (dalam skala scaled):\n")
+print(kmeans_model$centers)
+
+cat("\nTotal Within-Cluster Sum of Squares (inertia):\n")
+kmeans_model$tot.withinss
+
+```
+
+:::{.callout-note title="Interpretasi}
+
+Ukuran cluster menunjukkan bahwa hasil pembagian sangat tidak seimbang:
+
+- Cluster 3 berisi 393 observasi (mayoritas).
+- Cluster 1 berisi 44 observasi.
+- Cluster 2 hanya berisi 3 observasi.
+
+Profil centroid (dalam skala scaled):
+
+- Cluster 1 (44 pelanggan): Pengeluaran sangat tinggi pada Milk, Grocery, dan Detergents_Paper (nilai > 2), kemungkinan pelanggan retail besar.
+- Cluster 2 (3 pelanggan): Nilai sangat tinggi di hampir semua kategori, terutama Frozen dan Delicassen; kemungkinan merupakan outlier atau pelanggan dengan pembelian sangat besar.
+- Cluster 3 (393 pelanggan): Nilai mendekati rata-rata (sekitar 0) pada semua kategori; menggambarkan pelanggan standar atau kecil-menengah.
+
+:::
+
+## Evaluasi
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+
+# Silhouette
+sil_score <- silhouette(kmeans_model$cluster, dist(data_scaled_df))
+cat("Rata-rata Silhouette Score:", mean(sil_score[, 3]), "\n")
+
+fviz_silhouette(sil_score) + 
+  labs(title = "Silhouette Plot K-Means (k=3)")
+
+# Davies-Bouldin Index
+library(clusterSim)
+db_index <- index.DB(data_scaled_df, kmeans_model$cluster)$DB
+cat("Davies-Bouldin Index:", db_index, "\n")  # Semakin kecil semakin baik
+
+# 3. Inertia
+cat("Total WSS (Inertia):", kmeans_model$tot.withinss, "\n")
+
+```
+
+:::{.callout-note title="Interpretasi}
+
+Rata-rata Silhouette Score sebesar 0.542, yang dianggap cukup baik karena nilai di atas 0.5 menunjukkan struktur cluster yang cukup jelas.
+
+- Cluster 3 memiliki nilai 0.59, menunjukkan kompakt dan terpisah dengan baik.
+- Cluster 1 memiliki nilai 0.20, yang menunjukkan kualitas cluster lemah dan beberapa titik kurang yakin terhadap cluster-nya.
+- Cluster 2 memiliki nilai -0.08, nilai negatif menandakan bahwa titik-titik ini sebenarnya lebih dekat ke cluster lain sehingga cluster ini kurang bermakna.
+
+Davies-Bouldin Index sebesar 1.118. Nilai yang ideal adalah kurang dari 1, tetapi nilai 1.1 masih dianggap berada pada kualitas pemisahan cluster tingkat sedang.
+
+:::
+
+# Visualisasi
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+set.seed(123)
+km_model <- kmeans(data_scaled_df, centers = 3, nstart = 25)
+
+data_pca$cluster <- as.factor(km_model$cluster)
+
+# 2D PCA Scatter Plot dengan Cluster
+p1 <- ggplot(data_pca, aes(x = PC1, y = PC2, color = cluster)) +
+  geom_point(alpha = 0.8, size = 2.5) +
+  theme_minimal(base_size = 14) +
+  labs(title = "Visualisasi Cluster K-Means (k=3) pada Proyeksi PCA 2D",
+       subtitle = "PC1 menjelaskan 44.08%, PC2 menjelaskan 28.38% varian",
+       x = "Principal Component 1 (PC1)",
+       y = "Principal Component 2 (PC2)",
+       color = "Cluster") +
+  scale_color_manual(values = c("1" = "#E41A1C", "2" = "#4DAF4A", "3" = "#377EB8")) +
+  theme(legend.position = "bottom")
+
+print(p1)
+
+```
+
+:::{.callout-note title="Interpretasi"}
+
+- Cluster 3 (biru, mayoritas 393 titik): Membentuk kelompok besar dan kompak di bagian kanan-tengah plot (PC1 mendekati 0 hingga positif kecil, PC2 sekitar -5 hingga +5). Ini adalah pelanggan standar/ kecil-menengah yang mendominasi dataset.
+
+- Cluster 1 (merah, 44 titik): Tersebar di bagian kiri-atas (PC1 negatif, PC2 positif hingga 0). Titik-titik ini terpisah cukup baik dari cluster biru, menunjukkan pola pengeluaran yang berbeda (tinggi di Milk, Grocery, Detergents_Paper → pelanggan retail besar).
+
+- Cluster 2 (hijau, hanya 3 titik): Terletak sangat jauh di bagian bawah-tengah (PC2 sangat negatif, sekitar -10 hingga -15). Titik-titik ini sangat terisolasi dari dua cluster lain → outlier ekstrem / pelanggan super besar dengan pengeluaran luar biasa tinggi di Frozen dan Delicassen.
+
+:::
+
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# Heatmap Profil Centroid (menggunakan fviz_cluster untuk lebih rapi)
+fviz_cluster(list(data = data_scaled_df, cluster = km_model$cluster),
+             geom = "point", ellipse.type = "convex", show.clust.cent = TRUE,
+             palette = c("#E41A1C", "#4DAF4A", "#377EB8"),
+             ggtheme = theme_minimal(),
+             main = "Profil Centroid K-Means pada Data Scaled (Convex Hull)") +
+  theme(legend.position = "none")
+
+```
+
+:::{.callout-note title="Interpretasi"}
+
+- Cluster 1 (merah): Membentuk area besar di kiri-atas dengan convex hull luas (pink). Titik-titik tersebar, menunjukkan variasi cukup tinggi dalam kelompok ini.
+
+- Cluster 3 (biru): Area padat dan kompak di kanan dengan convex hull kecil (biru muda). Ini menandakan cluster paling homogen dan kohesif.
+
+- Cluster 2 (hijau): Hanya satu segitiga kecil di bawah (hijau muda) dengan 3 titik → cluster sangat kecil dan terpisah jauh dari yang lain.
+
+:::
+
+
+# Evaluasi
+
+Metrik Evaluasi Internal:
+
+- **Silhouette Score rata-rata: 0.542**  
+  Menunjukkan struktur cluster yang cukup baik (nilai di atas 0.5).  
+  Cluster 3 memiliki nilai 0.59 (kompak), Cluster 1 memiliki nilai 0.20 (sedang), dan Cluster 2 memiliki nilai -0.08 (buruk, kemungkinan outlier).
+
+- **Davies-Bouldin Index: 1.118**  
+  Nilai ideal adalah kurang dari 1. Nilai 1.1 masih dianggap sedang dan dapat diterima.
+
+- **Total Within-Cluster Sum of Squares (Inertia): 1600.371**  
+  Semakin rendah nilai inertia, semakin kompak cluster yang terbentuk.
+
+- Ukuran cluster terlihat sangat tidak seimbang: 393, 44, dan 3 observasi.  
+  Hal ini menunjukkan kelemahan K-Means pada dataset ini karena bersifat sensitif terhadap outlier.
+
+Kesimpulan Evaluasi K-Means:  
+
+> K-Means menghasilkan hasil clustering yang cukup baik secara keseluruhan, dengan Silhouette Score di atas 0.5 dan Davies-Bouldin Index sekitar 1.1. Secara visual, cluster terlihat cukup terpisah pada plot PCA. Namun, sensitivitas terhadap outlier menyebabkan terbentuknya satu cluster yang sangat kecil dan kurang bermakna, serta ketidakseimbangan ukuran cluster. Hal ini wajar karena K-Means menggunakan centroid berbasis mean yang mudah terpengaruh outlier.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

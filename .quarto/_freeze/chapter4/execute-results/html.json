@@ -1,0 +1,15 @@
+{
+  "hash": "d1878536c9513f490c9ee7f34095e9a2",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\ntitle: \"MiniBatch KMeans\"\ndate: today\n---\n\n\n\n::: {.cell}\n\n:::\n\n\n# Definisi\n\n\n# Rumus\n\n\n# Cara Kerja\n\n\n# Sumber Data\n\n\n# Eksplorasi\n\n\n# Pra-proses\n\n\n# Teknik Reduksi\n\n\n# Pemilihan Parameter\n\n\n# Visualisasi\n\n\n# Evaluasi & Perbandingan\n\n\n# Kesimpulan\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+    "supporting": [],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {},
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}
